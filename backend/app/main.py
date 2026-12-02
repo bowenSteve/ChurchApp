@@ -1,12 +1,14 @@
 import asyncio
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from .autoslide import autoslide_loop
-from .database import APP_DIR, RESOURCES_DIR, Base, SessionLocal, engine, sync_missing_columns
+from .database import APP_DIR, RESOURCES_DIR, Base, SessionLocal, engine, run_data_migrations, sync_missing_columns
+from . import models
+from .live_state import connection_manager, live_state
 from .routers import gallery, library, live, mass_parts, mass_plans, settings, songs, texts, uploads
 from .seed import run_seed
 
@@ -33,6 +35,38 @@ app.include_router(mass_plans.router)
 app.include_router(settings.router)
 app.include_router(live.router)
 
+
+@app.middleware("http")
+async def republish_after_edits(request: Request, call_next):
+    """After any successful edit, tell every connected window that content
+    changed (so a second operator screen or the stage display refreshes its
+    lists), and re-send the live slide — an edit to a song's wording, a
+    reading, settings or the plan's order can change what's on screen right
+    now, and fixing a typo mid-Mass should show up immediately."""
+    response = await call_next(request)
+    path = request.url.path
+    if (
+        request.method in ("POST", "PUT", "PATCH", "DELETE")
+        and path.startswith("/api/")
+        and not path.startswith("/api/live/")
+        and not path.startswith("/api/uploads")
+        and response.status_code < 400
+    ):
+        await connection_manager.broadcast({"type": "content_changed"})
+        if live_state.item_id is not None:
+            db = SessionLocal()
+            try:
+                # If the live item itself was just deleted, drop it from the screen.
+                if db.get(models.MassPlanItem, live_state.item_id) is None:
+                    live_state.item_id = None
+                    live_state.mass_plan_id = None
+                    live_state.verse_index = 0
+                await live.publish(db)
+            finally:
+                db.close()
+    return response
+
+
 _autoslide_task: asyncio.Task | None = None
 
 
@@ -41,6 +75,7 @@ async def on_startup() -> None:
     global _autoslide_task
     Base.metadata.create_all(bind=engine)
     sync_missing_columns()
+    run_data_migrations()
     db = SessionLocal()
     try:
         run_seed(db)

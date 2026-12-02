@@ -57,7 +57,7 @@ def get_db():
         db.close()
 
 
-def sync_missing_columns() -> None:
+def sync_missing_columns() -> list[tuple[str, str]]:
     """Adds columns that exist on the model but not yet in the SQLite table.
 
     Stopgap for schema evolution during active development, since v1 has no
@@ -65,6 +65,7 @@ def sync_missing_columns() -> None:
     renames — safe to run on every startup against an existing church.db.
     """
     inspector = inspect(engine)
+    added: list[tuple[str, str]] = []
     with engine.begin() as conn:
         for table in Base.metadata.sorted_tables:
             if not inspector.has_table(table.name):
@@ -86,3 +87,53 @@ def sync_missing_columns() -> None:
                 conn.execute(
                     text(f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {col_type}{default_clause}')
                 )
+                added.append((table.name, column.name))
+    return added
+
+
+def _migrate_theme_overrides(conn) -> None:
+    # Plans used to store black as their "theme" even though it was never
+    # shown. Themes are now overrides (null = use Settings), so clear that
+    # placeholder rather than have every old plan override the global colour.
+    conn.execute(text("UPDATE mass_plans SET theme_color = NULL WHERE theme_color = '#000000'"))
+
+
+def _migrate_font_size_to_max(conn) -> None:
+    # font_size_px was a single fixed size; it's now the ceiling of the
+    # auto-fit range. Carry over whatever the parish had chosen.
+    conn.execute(
+        text(
+            "UPDATE settings SET max_font_size_px = MIN(MAX(font_size_px, 60), 400) "
+            "WHERE font_size_px IS NOT NULL AND font_size_px != 48"
+        )
+    )
+
+
+def _migrate_chorus_kind(conn) -> None:
+    # Verses someone already labelled as a chorus become chorus-type verses.
+    conn.execute(
+        text(
+            "UPDATE song_verses SET kind = 'chorus' WHERE lower(label) LIKE '%chorus%' "
+            "OR lower(label) LIKE '%refrain%' OR lower(label) LIKE '%kiitikio%' "
+            "OR lower(label) LIKE '%kibwagizo%'"
+        )
+    )
+
+
+# Append-only. Each runs exactly once per database, recorded by name.
+DATA_MIGRATIONS = [
+    ("2026_12_theme_overrides", _migrate_theme_overrides),
+    ("2026_12_font_size_to_max", _migrate_font_size_to_max),
+    ("2026_12_chorus_kind", _migrate_chorus_kind),
+]
+
+
+def run_data_migrations() -> None:
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE IF NOT EXISTS app_migrations (name TEXT PRIMARY KEY)"))
+        done = {row[0] for row in conn.execute(text("SELECT name FROM app_migrations"))}
+        for name, migrate in DATA_MIGRATIONS:
+            if name in done:
+                continue
+            migrate(conn)
+            conn.execute(text("INSERT INTO app_migrations (name) VALUES (:name)"), {"name": name})

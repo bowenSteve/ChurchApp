@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLiveState } from '../../context/LiveStateProvider'
 import LivePreview from '../../components/live-controls/LivePreview'
 import PartsPalette from '../../components/mass-planner/PartsPalette'
 import PlanItemList from '../../components/mass-planner/PlanItemList'
@@ -12,14 +13,8 @@ import {
 import { useGalleryItems } from '../../hooks/useGallery'
 import { useSongs } from '../../hooks/useSongs'
 import { useTexts } from '../../hooks/useTexts'
+import { formatPlanDate, localToday as today, planLabel } from '../../lib/dates'
 
-function today(): string {
-  return new Date().toISOString().slice(0, 10)
-}
-
-function planLabel(p: { date: string; label: string | null }): string {
-  return p.label ? `${p.date} — ${p.label}` : p.date
-}
 
 export default function MassPlannerPage() {
   const [date, setDate] = useState(today())
@@ -52,6 +47,19 @@ export default function MassPlannerPage() {
     () => allPlans?.find((p) => p.id === selectedPlanId) ?? null,
     [allPlans, selectedPlanId],
   )
+
+  // Open on whatever Mass is live right now, rather than an empty "today".
+  const { liveState } = useLiveState()
+  const openedLive = useRef(false)
+  useEffect(() => {
+    if (openedLive.current || !allPlans || liveState?.mass_plan_id == null) return
+    openedLive.current = true
+    const live = allPlans.find((p) => p.id === liveState.mass_plan_id)
+    if (live) {
+      setDate(live.date)
+      setSelectedPlanId(live.id)
+    }
+  }, [allPlans, liveState?.mass_plan_id])
 
   function jumpToPlan(id: number) {
     const target = allPlans?.find((p) => p.id === id)
@@ -106,7 +114,7 @@ export default function MassPlannerPage() {
 
       {!isLoading && plansForDate.length > 1 && !plan && (
         <div className="panel space-y-2 p-4">
-          <p className="text-sm text-paper-dim">Multiple Masses planned for {date} — pick one:</p>
+          <p className="text-sm text-paper-dim">Multiple Masses planned for {formatPlanDate(date)} — pick one:</p>
           <div className="flex flex-wrap gap-2">
             {plansForDate.map((p) => (
               <button key={p.id} className="btn btn-neutral" onClick={() => setSelectedPlanId(p.id)}>
@@ -135,7 +143,7 @@ export default function MassPlannerPage() {
                 )
               }
             >
-              Create blank Mass Plan for {date}
+              Create a Mass for {formatPlanDate(date)}
             </button>
           </div>
 
@@ -162,7 +170,7 @@ export default function MassPlannerPage() {
                   )
                 }}
               >
-                Duplicate into {date}
+                Copy into {formatPlanDate(date)}
               </button>
             </div>
           )}

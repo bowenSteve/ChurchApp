@@ -40,8 +40,28 @@ export default function VerseEditor({ verses, onChange }: Props) {
   function addVerse() {
     onChange([
       ...verses,
-      { order_index: verses.length, label: `Verse ${verses.length + 1}`, content: '', font_family: null },
+      {
+        order_index: verses.length,
+        label: `Verse ${verses.filter((v) => v.kind !== 'chorus').length + 1}`,
+        content: '',
+        font_family: null,
+        kind: 'verse',
+      },
     ])
+  }
+
+  // Switching type also fixes up an auto-style label ("Verse 3" <-> "Chorus"),
+  // but never overwrites a label someone wrote by hand.
+  function setKind(index: number, kind: Verse['kind']) {
+    const verse = verses[index]
+    let label = verse.label
+    const auto = /^(verse \d+|chorus|bridge)$/i.test(label.trim())
+    if (auto) {
+      if (kind === 'chorus') label = 'Chorus'
+      else if (kind === 'bridge') label = 'Bridge'
+      else label = `Verse ${verses.slice(0, index).filter((v) => v.kind === 'verse').length + 1}`
+    }
+    update(index, { kind, label })
   }
 
   function applyFormat(index: number, marker: string) {
@@ -53,7 +73,11 @@ export default function VerseEditor({ verses, onChange }: Props) {
   return (
     <div className="space-y-3">
       {verses.map((verse, index) => (
-        <div key={index} className="panel p-3">
+        <div
+          key={index}
+          className="panel p-3"
+          style={verse.kind === 'chorus' ? { borderColor: 'var(--color-brass)', boxShadow: 'inset 3px 0 0 0 var(--color-brass)' } : undefined}
+        >
           <div className="mb-2 flex items-center gap-2">
             <input
               className="field w-40"
@@ -61,6 +85,18 @@ export default function VerseEditor({ verses, onChange }: Props) {
               onChange={(e) => update(index, { label: e.target.value })}
               placeholder="Label (e.g. Verse 1, Chorus)"
             />
+            <div className="flex gap-1" title="A chorus is saved once; the Live console's Chorus button brings it up between any verses">
+              {(['verse', 'chorus', 'bridge'] as const).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  className={`chip px-2 py-0.5 text-[11px] capitalize ${verse.kind === kind ? 'chip-active' : ''}`}
+                  onClick={() => setKind(index, kind)}
+                >
+                  {kind}
+                </button>
+              ))}
+            </div>
             <div className="ml-auto flex items-center gap-3">
               <button type="button" className="icon-action text-xs" onClick={() => move(index, -1)}>
                 ↑

@@ -4,12 +4,18 @@ const { spawn } = require('child_process')
 const { autoUpdater } = require('electron-updater')
 
 const isDev = !app.isPackaged
+
+// Videos on the projector must start with sound the moment they go live —
+// nobody is going to click on the projector window first.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 const BACKEND_PORT = process.env.CHURCH_PORT || '8001'
 const BACKEND_URL = `http://localhost:${BACKEND_PORT}`
 
 let backendProcess = null
 let operatorWindow = null
-let displayWindow = null
+// One output window per role: the audience projector and the stage
+// (confidence) monitor can live on different screens at the same time.
+const outputWindows = { display: null, stage: null }
 
 // ── Auto-update ──────────────────────────────────────────────────────────
 // Only ever finds a *published GitHub Release* (created by the release-tag
@@ -65,12 +71,31 @@ function stopBackend() {
   backendProcess = null
 }
 
+// The packaged backend takes a moment to boot (PyInstaller unpacks itself
+// first). Loading the console before it answers shows a blank error page,
+// so poll the health endpoint until it's up.
+async function waitForBackend(timeoutMs = 30000) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/health`)
+      if (res.ok) return true
+    } catch {
+      // not listening yet
+    }
+    await new Promise((r) => setTimeout(r, 250))
+  }
+  return false
+}
+
 function createOperatorWindow() {
   operatorWindow = new BrowserWindow({
     width: 1400,
     height: 900,
     minWidth: 1000,
     minHeight: 700,
+    backgroundColor: '#14100d',
+    title: 'Mass Display',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -82,11 +107,15 @@ function createOperatorWindow() {
 
   operatorWindow.on('closed', () => {
     operatorWindow = null
+    // The console is the app: closing it closes the projector/stage too, so
+    // nothing is left stranded fullscreen on a screen nobody can reach.
+    Object.values(outputWindows).forEach((win) => win && !win.isDestroyed() && win.close())
   })
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   startBackend()
+  if (!isDev) await waitForBackend()
   createOperatorWindow()
 })
 
@@ -138,25 +167,29 @@ ipcMain.handle('get-screens', () => {
   }))
 })
 
-ipcMain.handle('open-display-window', (_event, { screenId, url }) => {
+ipcMain.handle('open-display-window', (_event, { screenId, url, role = 'display' }) => {
+  const key = role === 'stage' ? 'stage' : 'display'
   const displays = screen.getAllDisplays()
   const target = displays.find((d) => String(d.id) === String(screenId)) || screen.getPrimaryDisplay()
+  const existing = outputWindows[key]
 
-  if (displayWindow && !displayWindow.isDestroyed()) {
-    displayWindow.setFullScreen(false)
-    displayWindow.setBounds(target.bounds)
-    displayWindow.setFullScreen(true)
-    displayWindow.loadURL(url)
-    displayWindow.focus()
+  if (existing && !existing.isDestroyed()) {
+    existing.setFullScreen(false)
+    existing.setBounds(target.bounds)
+    existing.setFullScreen(true)
+    existing.loadURL(url)
+    existing.focus()
     return
   }
 
-  displayWindow = new BrowserWindow({
+  const win = new BrowserWindow({
     x: target.bounds.x,
     y: target.bounds.y,
     width: target.bounds.width,
     height: target.bounds.height,
     frame: false,
+    backgroundColor: '#000000',
+    title: key === 'stage' ? 'Mass Display — Stage' : 'Mass Display — Projector',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -165,9 +198,23 @@ ipcMain.handle('open-display-window', (_event, { screenId, url }) => {
   })
   // Real, unconditional fullscreen — Electron has no browser-style gesture
   // restriction, unlike the web build's display page.
-  displayWindow.setFullScreen(true)
-  displayWindow.loadURL(url)
-  displayWindow.on('closed', () => {
-    displayWindow = null
+  win.setFullScreen(true)
+  win.loadURL(url)
+  win.on('closed', () => {
+    outputWindows[key] = null
   })
+  outputWindows[key] = win
+})
+
+ipcMain.handle('close-display-window', (_event, { role = 'display' } = {}) => {
+  const win = outputWindows[role === 'stage' ? 'stage' : 'display']
+  if (win && !win.isDestroyed()) win.close()
+})
+
+// Hot-plugging a projector mid-setup should show up without a restart.
+app.whenReady().then(() => {
+  const notify = () => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('screens-changed'))
+  screen.on('display-added', notify)
+  screen.on('display-removed', notify)
+  screen.on('display-metrics-changed', notify)
 })

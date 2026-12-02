@@ -3,30 +3,41 @@ import time
 
 from . import models
 from .database import SessionLocal
-from .live_state import connection_manager, live_state
-from .slide_resolver import resolve_slide
+from .live_state import live_state
+from .slide_resolver import build_slides
 
-TICK_SECONDS = 1
+TICK_SECONDS = 0.5
 
 
 async def _tick() -> None:
     if live_state.is_blank or live_state.item_id is None:
         return
+    # Imported here to avoid a circular import (the live router imports the
+    # modules this one does).
+    from .routers.live import max_chars_per_slide, publish
+
     db = SessionLocal()
     try:
         item = db.get(models.MassPlanItem, live_state.item_id)
         if item is None or item.content_type != "gallery" or item.gallery_item is None:
             return
-        images = item.gallery_item.images
         interval = item.gallery_item.autoslide_seconds
-        if not interval or len(images) <= 1:
+        if not interval:
+            return
+        slides = build_slides(item, max_chars_per_slide(db))
+        if len(slides) <= 1:
+            return
+        current = slides[min(live_state.verse_index, len(slides) - 1)]
+        # Videos advance when they finish playing (reported by the display via
+        # /api/live/media-ended), not on the image timer — and a paused one
+        # holds the slideshow until the operator resumes it.
+        if current.media_type == "video" or live_state.media_paused:
             return
         if time.monotonic() - live_state.last_advance < interval:
             return
-        live_state.verse_index = (live_state.verse_index + 1) % len(images)
+        live_state.verse_index = (live_state.verse_index + 1) % len(slides)
         live_state.last_advance = time.monotonic()
-        slide = resolve_slide(item, live_state.verse_index)
-        await connection_manager.broadcast_live_state(live_state, slide=slide)
+        await publish(db)
     finally:
         db.close()
 

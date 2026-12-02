@@ -6,7 +6,7 @@ import {
   useUpdateGalleryItem,
 } from '../../hooks/useGallery'
 import { useMassParts } from '../../hooks/useMassParts'
-import { resolveImageUrl } from '../../lib/api'
+import MediaThumb, { mediaSummary } from '../shared/MediaThumb'
 import type { GalleryItem, GalleryItemInput } from '../../types'
 import GalleryForm from './GalleryForm'
 
@@ -38,7 +38,7 @@ export default function GalleryPanel() {
     setEditing(null)
   }
 
-  if (isLoading) return <p className="text-paper-dim">Loading gallery…</p>
+  if (isLoading) return <p className="text-paper-dim">Loading media…</p>
 
   return (
     <div className="space-y-4">
@@ -50,7 +50,7 @@ export default function GalleryPanel() {
           onChange={(e) => setSearch(e.target.value)}
         />
         <button className="btn btn-primary" onClick={() => setEditing('new')}>
-          + New Gallery
+          + New media set
         </button>
       </div>
 
@@ -65,24 +65,27 @@ export default function GalleryPanel() {
 
       {filtered.length === 0 ? (
         <div className="empty-state">
-          <p className="empty-title">No image galleries yet</p>
-          <p>Add photos for an announcement slide, a feast day, or a parish event.</p>
+          <p className="empty-title">No images or videos yet</p>
+          <p>Add photos or videos for announcements, a feast day, a parish event, or a looping background before Mass.</p>
         </div>
       ) : (
         <div className="panel panel-list">
           {filtered.map((item) => (
             <div key={item.id} className="flex items-center gap-3 px-4 py-3">
-              {item.images[0] && (
-                <img
-                  src={resolveImageUrl(item.images[0].url)}
-                  alt=""
-                  className="h-12 w-16 shrink-0 rounded-[2px] border border-hairline object-cover"
+              {item.images[0] ? (
+                <MediaThumb
+                  url={item.images[0].url}
+                  mediaType={item.images[0].media_type}
+                  className="h-12 w-20 shrink-0 rounded-[2px] border border-hairline"
                 />
+              ) : (
+                <div className="h-12 w-20 shrink-0 rounded-[2px] border border-dashed border-hairline" />
               )}
               <div className="flex-1">
                 <div className="font-medium">{item.title}</div>
                 <div className="text-xs text-paper-faint">
-                  {item.category} · {item.images.length} image{item.images.length === 1 ? '' : 's'}
+                  {item.category} · {mediaSummary(item.images)}
+                  {item.video_loop && item.images.some((m) => m.media_type === 'video') ? ' · loops' : ''}
                   {item.images.length > 1 && item.autoslide_seconds
                     ? ` · every ${item.autoslide_seconds}s`
                     : ''}

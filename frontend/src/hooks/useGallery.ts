@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from '../lib/api'
+import { api, type UploadResult } from '../lib/api'
 import type { GalleryItem, GalleryItemInput } from '../types'
 
 export function useGalleryItems() {
@@ -33,6 +33,6 @@ export function useDeleteGalleryItem() {
 
 export function useUploadImage() {
   return useMutation({
-    mutationFn: (file: File) => api.upload<{ url: string }>('/api/uploads', file),
+    mutationFn: (file: File) => api.upload<UploadResult>('/api/uploads', file),
   })
 }

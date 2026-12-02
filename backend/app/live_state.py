@@ -11,17 +11,32 @@ class LiveState:
         self.item_id: int | None = None
         self.verse_index: int = 0
         self.is_blank: bool = False
+        self.blank_mode: str = "black"
+        self.media_paused: bool = False
+        self.return_index: int | None = None
+        self.media_restart_token: int = 0
+        # Real pixel size of the audience display, reported by the display
+        # window itself, so operator previews render at the same aspect ratio.
+        self.display_width: int = 1920
+        self.display_height: int = 1080
         # Tracks when verse_index last changed (manually or via autoslide) so
         # the autoslide background loop knows when its interval has elapsed.
         self.last_advance: float = time.monotonic()
 
-    def to_out(self, slide=None) -> LiveStateOut:
+    def to_out(self, slide=None, theme=None) -> LiveStateOut:
         return LiveStateOut(
             mass_plan_id=self.mass_plan_id,
             item_id=self.item_id,
             verse_index=self.verse_index,
             is_blank=self.is_blank,
+            blank_mode=self.blank_mode,
+            media_paused=self.media_paused,
+            media_restart_token=self.media_restart_token,
+            return_index=self.return_index,
+            display_width=self.display_width,
+            display_height=self.display_height,
             slide=slide,
+            theme=theme,
         )
 
 
@@ -47,9 +62,9 @@ class ConnectionManager:
         for connection in stale:
             self.disconnect(connection)
 
-    async def broadcast_live_state(self, state: LiveState, slide=None) -> None:
+    async def broadcast_live_state(self, state: LiveState, slide=None, theme=None) -> None:
         await self.broadcast(
-            {"type": "live_state", "payload": state.to_out(slide=slide).model_dump(mode="json")}
+            {"type": "live_state", "payload": state.to_out(slide=slide, theme=theme).model_dump(mode="json")}
         )
 
     async def broadcast_settings(self, settings: SettingsOut) -> None:

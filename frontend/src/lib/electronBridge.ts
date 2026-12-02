@@ -1,5 +1,7 @@
 import type { ScreenInfo } from './screenManagement'
 
+export type OutputRole = 'display' | 'stage'
+
 export type UpdateStatus =
   | { type: 'checking' }
   | { type: 'available'; version: string }
@@ -14,7 +16,9 @@ export type UpdateStatus =
 // what's actually available, instead of each declaring its own subset.
 export interface ElectronBridge {
   getScreens: () => Promise<ScreenInfo[]>
-  openDisplayWindow: (screenId: string, url: string) => Promise<void>
+  openDisplayWindow: (screenId: string, url: string, role?: OutputRole) => Promise<void>
+  closeDisplayWindow?: (role?: OutputRole) => Promise<void>
+  onScreensChanged?: (callback: () => void) => () => void
 
   getAppVersion: () => Promise<string>
   checkForUpdates: () => Promise<void>

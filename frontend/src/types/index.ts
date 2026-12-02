@@ -4,7 +4,10 @@ export interface SongVerse {
   label: string
   content: string
   font_family: string | null
+  kind: VerseKind
 }
+
+export type VerseKind = 'verse' | 'chorus' | 'bridge'
 
 export interface Song {
   id: number
@@ -18,7 +21,7 @@ export interface Song {
 export type SongInput = {
   title: string
   category: string
-  verses: { order_index: number; label: string; content: string; font_family: string | null }[]
+  verses: { order_index: number; label: string; content: string; font_family: string | null; kind: VerseKind }[]
 }
 
 export interface TextItem {
@@ -38,10 +41,15 @@ export type TextItemInput = {
   font_family: string | null
 }
 
+export type MediaType = 'image' | 'video'
+export type MediaFit = 'contain' | 'cover'
+
 export interface GalleryImage {
   id: number
   order_index: number
   url: string
+  media_type: MediaType
+  fit: MediaFit
 }
 
 export interface GalleryItem {
@@ -49,6 +57,7 @@ export interface GalleryItem {
   title: string
   category: string
   autoslide_seconds: number | null
+  video_loop: boolean
   created_at: string
   updated_at: string
   images: GalleryImage[]
@@ -58,7 +67,8 @@ export type GalleryItemInput = {
   title: string
   category: string
   autoslide_seconds: number | null
-  images: { order_index: number; url: string }[]
+  video_loop: boolean
+  images: { order_index: number; url: string; media_type: MediaType; fit: MediaFit }[]
 }
 
 export interface MassPart {
@@ -94,10 +104,14 @@ export interface MassPlan {
   label: string | null
   theme_color: string | null
   theme_background_url: string | null
+  theme_text_color: string | null
   created_at: string
   updated_at: string
   items: MassPlanItem[]
 }
+
+export type LineBreakMode = 'auto' | 'preserve' | 'reflow'
+export type BlankMode = 'black' | 'clear' | 'logo'
 
 export interface Settings {
   id: number
@@ -108,6 +122,20 @@ export interface Settings {
   background_color: string
   background_image_url: string | null
   auto_fullscreen: boolean
+  min_font_size_px: number
+  max_font_size_px: number
+  line_height_pct: number
+  line_break_mode: LineBreakMode
+  max_chars_per_slide: number
+  text_shadow: boolean
+  font_weight: number
+  uppercase: boolean
+  safe_margin_pct: number
+  overlay_opacity_pct: number
+  transition: 'fade' | 'none'
+  transition_ms: number
+  show_footer: boolean
+  logo_url: string | null
   updated_at: string
 }
 
@@ -117,8 +145,22 @@ export interface SlideContent {
   index: number
   total: number
   font_family: string | null
-  image_url: string | null
+  media_url: string | null
+  media_type: MediaType | null
+  media_fit: MediaFit | null
+  video_loop: boolean
   autoslide_seconds: number | null
+  part_name: string
+  title: string | null
+  sub_index: number
+  sub_total: number
+  kind?: VerseKind | null
+}
+
+export interface Theme {
+  background_color: string | null
+  background_url: string | null
+  text_color: string | null
 }
 
 export interface LiveState {
@@ -126,5 +168,12 @@ export interface LiveState {
   item_id: number | null
   verse_index: number
   is_blank: boolean
+  blank_mode: BlankMode
+  media_paused: boolean
+  media_restart_token: number
+  return_index: number | null
+  display_width: number
+  display_height: number
   slide: SlideContent | null
+  theme: Theme | null
 }

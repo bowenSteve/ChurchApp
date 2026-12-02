@@ -52,6 +52,46 @@ export const api = {
   },
 }
 
+export interface UploadResult {
+  url: string
+  media_type: 'image' | 'video'
+  size_bytes: number
+}
+
+/** Upload with progress reporting (fetch can't report upload progress) —
+ *  essential for multi-gigabyte videos. */
+export function uploadWithProgress(
+  path: string,
+  file: File,
+  onProgress: (fraction: number) => void,
+): Promise<UploadResult> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `${BASE_URL}${path}`)
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(e.loaded / e.total)
+    }
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress(1)
+        resolve(JSON.parse(xhr.responseText))
+      } else {
+        let detail = xhr.statusText
+        try {
+          detail = JSON.parse(xhr.responseText).detail ?? detail
+        } catch {
+          // non-JSON error body
+        }
+        reject(new Error(detail))
+      }
+    }
+    xhr.onerror = () => reject(new Error('Network error — is the display server running?'))
+    const form = new FormData()
+    form.append('file', file)
+    xhr.send(form)
+  })
+}
+
 // Uploaded image URLs come back as backend-relative paths (e.g. "/uploads/x.png");
 // resolve them against the API origin so <img> tags load correctly.
 export function resolveImageUrl(url: string): string {

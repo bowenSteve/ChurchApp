@@ -2,7 +2,13 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('electron', {
   getScreens: () => ipcRenderer.invoke('get-screens'),
-  openDisplayWindow: (screenId, url) => ipcRenderer.invoke('open-display-window', { screenId, url }),
+  openDisplayWindow: (screenId, url, role) => ipcRenderer.invoke('open-display-window', { screenId, url, role }),
+  closeDisplayWindow: (role) => ipcRenderer.invoke('close-display-window', { role }),
+  onScreensChanged: (callback) => {
+    const listener = () => callback()
+    ipcRenderer.on('screens-changed', listener)
+    return () => ipcRenderer.removeListener('screens-changed', listener)
+  },
 
   getAppVersion: () => ipcRenderer.invoke('get-app-version'),
   checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),

@@ -1,3 +1,4 @@
+import { mediaSummary } from '../shared/MediaThumb'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDropdownDirection } from '../../hooks/useDropdownDirection'
 import type { GalleryItem } from '../../types'
@@ -81,7 +82,7 @@ export default function GalleryPicker({ items, galleryId, onChange }: Props) {
             >
               {item.title}{' '}
               <span className="text-paper-faint">
-                ({item.category}) · {item.images.length} image{item.images.length === 1 ? '' : 's'}
+                ({item.category}) · {mediaSummary(item.images)}
               </span>
             </button>
           ))}

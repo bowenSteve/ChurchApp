@@ -1,9 +1,10 @@
+import SlideSplitPreview from '../shared/SlideSplitPreview'
 import { useRef, useState } from 'react'
 import FontPicker from '../shared/FontPicker'
 import FormatToolbar from '../shared/FormatToolbar'
 import { wrapTextareaSelection } from '../../lib/textFormatting'
 import { normalizeForDisplay, parseFormattedText } from '../../lib/richText'
-import { resolveImageUrl } from '../../lib/api'
+import MediaThumb, { mediaSummary } from '../shared/MediaThumb'
 import type { ContentType, GalleryItem, MassPlanItem, Song, TextItem } from '../../types'
 import type { MassPlanItemInput } from '../../hooks/useMassPlans'
 import GalleryPicker from './GalleryPicker'
@@ -59,7 +60,7 @@ export default function PlanItemEditor({ item, songs, texts, galleryItems, onSav
             className={`chip capitalize ${contentType === ct ? 'chip-active' : ''}`}
             onClick={() => setContentType(ct)}
           >
-            {ct}
+            {ct === 'gallery' ? 'Media' : ct}
           </button>
         ))}
       </div>
@@ -91,10 +92,11 @@ export default function PlanItemEditor({ item, songs, texts, galleryItems, onSav
                 className="field w-full"
                 style={fontFamily ? { fontFamily } : undefined}
                 rows={5}
-                placeholder="Type reading/homily text. Separate slides with a blank line."
+                placeholder="Type or paste the reading. Long passages split into slides automatically; a blank line forces a new slide."
                 value={text}
                 onChange={(e) => setText(e.target.value)}
               />
+              <SlideSplitPreview text={text} fontFamily={fontFamily} />
             </div>
           )}
         </div>
@@ -108,20 +110,20 @@ export default function PlanItemEditor({ item, songs, texts, galleryItems, onSav
             <div className="panel space-y-2 p-2">
               <div className="flex flex-wrap gap-2">
                 {selectedGallery.images.map((img) => (
-                  <img
+                  <MediaThumb
                     key={img.id}
-                    src={resolveImageUrl(img.url)}
-                    alt=""
-                    className="h-16 w-24 rounded-[2px] border border-hairline object-cover"
+                    url={img.url}
+                    mediaType={img.media_type}
+                    className="h-16 w-28 rounded-[2px] border border-hairline"
                   />
                 ))}
               </div>
               <p className="text-xs text-paper-faint">
-                {selectedGallery.images.length} image{selectedGallery.images.length === 1 ? '' : 's'}
+                {mediaSummary(selectedGallery.images)}
                 {selectedGallery.images.length > 1 && selectedGallery.autoslide_seconds
                   ? ` · auto-advances every ${selectedGallery.autoslide_seconds}s on the display`
                   : ''}
-                . Edit the gallery in the Library to change images or timing.
+                . Edit it in the Library → Media to change the files or timing.
               </p>
             </div>
           )}

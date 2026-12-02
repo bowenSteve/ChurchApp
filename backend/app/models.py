@@ -41,6 +41,9 @@ class SongVerse(Base):
     label = Column(String, nullable=False)
     content = Column(Text, nullable=False, default="")
     font_family = Column(String, nullable=True)
+    # verse | chorus | bridge. The chorus is stored once; the Live console's
+    # Chorus button can bring it up between any two stanzas.
+    kind = Column(String, nullable=False, default="verse")
 
     song = relationship("Song", back_populates="verses")
 
@@ -64,6 +67,9 @@ class GalleryItem(Base):
     title = Column(String, nullable=False, index=True)
     category = Column(String, nullable=False, index=True)
     autoslide_seconds = Column(Integer, nullable=True)
+    # Videos: loop forever (ambient/background loops) vs. play once and hold
+    # on the last frame (announcement clips).
+    video_loop = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -82,6 +88,10 @@ class GalleryImage(Base):
     gallery_item_id = Column(Integer, ForeignKey("gallery_items.id"), nullable=False)
     order_index = Column(Integer, nullable=False)
     url = Column(String, nullable=False)
+    media_type = Column(String, nullable=False, default="image")  # image | video
+    # contain: whole image visible (letterboxed over a blurred copy of itself);
+    # cover: fill the screen edge to edge, cropping whatever overflows.
+    fit = Column(String, nullable=False, default="contain")
 
     gallery_item = relationship("GalleryItem", back_populates="images")
 
@@ -101,8 +111,12 @@ class MassPlan(Base):
     id = Column(Integer, primary_key=True, index=True)
     date = Column(Date, nullable=False, index=True)
     label = Column(String, nullable=True)
-    theme_color = Column(String, nullable=True, default="#000000")
+    # Per-Mass look. Every field is an optional override of the global
+    # Settings — null means "use the default", so a plan only differs where
+    # someone deliberately themed it (e.g. purple for Lent).
+    theme_color = Column(String, nullable=True)
     theme_background_url = Column(String, nullable=True)
+    theme_text_color = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -149,4 +163,28 @@ class Settings(Base):
     background_color = Column(String, nullable=False, default="#000000")
     background_image_url = Column(String, nullable=True)
     auto_fullscreen = Column(Boolean, nullable=False, default=True)
+
+    # ---- Text fitting (all sizes are in 1080p "stage pixels": the display
+    # renders onto a virtual canvas 1080 units tall and scales it to the real
+    # screen, so these mean the same thing on a 720p projector or a 4K TV).
+    min_font_size_px = Column(Integer, nullable=False, default=48)
+    max_font_size_px = Column(Integer, nullable=False, default=104)
+    line_height_pct = Column(Integer, nullable=False, default=130)
+    # auto: keep typed line breaks when they still allow a comfortable size,
+    # otherwise reflow into paragraphs; preserve/reflow force one behaviour.
+    line_break_mode = Column(String, nullable=False, default="auto")
+    # Long texts are split into several slides at sentence boundaries so the
+    # font never has to shrink below readable. 0 disables auto-splitting.
+    max_chars_per_slide = Column(Integer, nullable=False, default=420)
+    text_shadow = Column(Boolean, nullable=False, default=True)
+    font_weight = Column(Integer, nullable=False, default=400)
+    uppercase = Column(Boolean, nullable=False, default=False)
+    safe_margin_pct = Column(Integer, nullable=False, default=6)
+
+    # ---- Look & motion
+    overlay_opacity_pct = Column(Integer, nullable=False, default=35)
+    transition = Column(String, nullable=False, default="fade")  # fade | none
+    transition_ms = Column(Integer, nullable=False, default=450)
+    show_footer = Column(Boolean, nullable=False, default=False)
+    logo_url = Column(String, nullable=True)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..database import get_db
+from ..slide_resolver import build_slides
+from .live import max_chars_per_slide
 
 router = APIRouter(prefix="/api/mass-plans", tags=["mass-plans"])
 
@@ -48,6 +50,7 @@ def duplicate_mass_plan(
         label=payload.label,
         theme_color=source.theme_color,
         theme_background_url=source.theme_background_url,
+        theme_text_color=source.theme_text_color,
     )
     db.add(new_plan)
     db.flush()
@@ -61,8 +64,10 @@ def duplicate_mass_plan(
                 content_type=item.content_type,
                 song_id=item.song_id,
                 text_item_id=item.text_item_id,
+                gallery_item_id=item.gallery_item_id,
                 text_content=item.text_content,
                 font_family=item.font_family,
+                notes=item.notes,
             )
         )
 
@@ -86,6 +91,22 @@ def delete_mass_plan(plan_id: int, db: Session = Depends(get_db)):
     plan = _get_plan_or_404(plan_id, db)
     db.delete(plan)
     db.commit()
+
+
+@router.get("/{plan_id}/items/{item_id}/slides", response_model=list[schemas.SlideContent])
+def get_item_slides(plan_id: int, item_id: int, db: Session = Depends(get_db)):
+    """Every slide this part will show, in order — for the operator's slide
+    grid and next-slide preview. Same pagination the live display uses."""
+    item = _get_item_or_404(plan_id, item_id, db)
+    return build_slides(item, max_chars_per_slide(db))
+
+
+@router.get("/{plan_id}/slides", response_model=dict[int, list[schemas.SlideContent]])
+def get_plan_slides(plan_id: int, db: Session = Depends(get_db)):
+    """All slides for every part of a plan in one request, keyed by item id."""
+    plan = _get_plan_or_404(plan_id, db)
+    max_chars = max_chars_per_slide(db)
+    return {item.id: build_slides(item, max_chars) for item in plan.items}
 
 
 @router.post("/{plan_id}/items", response_model=schemas.MassPlanItemOut)

@@ -1,3 +1,4 @@
+import SlideSplitPreview from '../shared/SlideSplitPreview'
 import { useRef, useState } from 'react'
 import { useCreateMassPart } from '../../hooks/useMassParts'
 import type { TextItem, TextItemInput } from '../../types'
@@ -61,10 +62,11 @@ export default function TextForm({ initial, categories, onSubmit, onCancel }: Pr
           className="field w-full"
           style={fontFamily ? { fontFamily } : undefined}
           rows={8}
-          placeholder="Type the reading/prayer text. Separate slides with a blank line."
+          placeholder="Paste or type the reading or prayer. Long passages split into slides automatically; a blank line forces a new slide."
           value={content}
           onChange={(e) => setContent(e.target.value)}
         />
+        <SlideSplitPreview text={content} fontFamily={fontFamily} />
       </div>
 
       <div className="flex gap-2">

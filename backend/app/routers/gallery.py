@@ -15,7 +15,10 @@ def list_gallery_items(db: Session = Depends(get_db)):
 @router.post("", response_model=schemas.GalleryItemOut)
 def create_gallery_item(payload: schemas.GalleryItemCreate, db: Session = Depends(get_db)):
     item = models.GalleryItem(
-        title=payload.title, category=payload.category, autoslide_seconds=payload.autoslide_seconds
+        title=payload.title,
+        category=payload.category,
+        autoslide_seconds=payload.autoslide_seconds,
+        video_loop=payload.video_loop,
     )
     item.images = [models.GalleryImage(**img.model_dump()) for img in payload.images]
     db.add(item)
@@ -42,6 +45,7 @@ def update_gallery_item(
     item.title = payload.title
     item.category = payload.category
     item.autoslide_seconds = payload.autoslide_seconds
+    item.video_loop = payload.video_loop
     item.images = [models.GalleryImage(**img.model_dump()) for img in payload.images]
     db.commit()
     db.refresh(item)

@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { LiveState, Settings } from '../types'
 
@@ -21,6 +22,7 @@ export function LiveStateProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings | null>(null)
   const [connected, setConnected] = useState(false)
   const socketRef = useRef<WebSocket | null>(null)
+  const queryClient = useQueryClient()
 
   useEffect(() => {
     let cancelled = false
@@ -31,7 +33,11 @@ export function LiveStateProvider({ children }: { children: ReactNode }) {
       const ws = new WebSocket(WS_URL)
       socketRef.current = ws
 
-      ws.onopen = () => setConnected(true)
+      ws.onopen = () => {
+        setConnected(true)
+        // Catch up on anything edited while we were disconnected.
+        queryClient.invalidateQueries()
+      }
       ws.onclose = () => {
         setConnected(false)
         if (!cancelled) reconnectTimer = setTimeout(connect, RECONNECT_DELAY_MS)
@@ -40,17 +46,29 @@ export function LiveStateProvider({ children }: { children: ReactNode }) {
       ws.onmessage = (event) => {
         const message = JSON.parse(event.data)
         if (message.type === 'live_state') setLiveState(message.payload)
-        if (message.type === 'settings') setSettings(message.payload)
+        if (message.type === 'settings') {
+          setSettings(message.payload)
+          queryClient.invalidateQueries({ queryKey: ['settings'] })
+        }
+        // Something was edited (possibly in another window): refresh lists.
+        if (message.type === 'content_changed') queryClient.invalidateQueries()
       }
     }
 
     connect()
+    // Keep idle connections alive through proxies/sleepy network stacks.
+    const ping = setInterval(() => {
+      if (socketRef.current?.readyState === WebSocket.OPEN) {
+        socketRef.current.send(JSON.stringify({ type: 'ping' }))
+      }
+    }, 25000)
     return () => {
+      clearInterval(ping)
       cancelled = true
       clearTimeout(reconnectTimer)
       socketRef.current?.close()
     }
-  }, [])
+  }, [queryClient])
 
   return (
     <LiveContext.Provider value={{ liveState, settings, connected }}>

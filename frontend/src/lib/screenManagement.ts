@@ -1,4 +1,4 @@
-import { getElectronBridge } from './electronBridge'
+import { getElectronBridge, type OutputRole } from './electronBridge'
 
 export interface ScreenInfo {
   id: string
@@ -13,7 +13,7 @@ export interface ScreenInfo {
 export interface ScreenProvider {
   isSupported(): boolean
   getScreens(): Promise<ScreenInfo[]>
-  openDisplayWindow(screen: ScreenInfo, url: string): Promise<void>
+  openDisplayWindow(screen: ScreenInfo, url: string, role?: OutputRole): Promise<void>
 }
 
 // Minimal shape of the experimental Window Management API, not yet in lib.dom.d.ts.
@@ -52,9 +52,9 @@ export const webScreenProvider: ScreenProvider = {
     }))
   },
 
-  async openDisplayWindow(screen, url) {
+  async openDisplayWindow(screen, url, role = 'display') {
     const features = `left=${screen.left},top=${screen.top},width=${screen.width},height=${screen.height}`
-    window.open(url, 'church-display', features)
+    window.open(url, role === 'stage' ? 'church-stage' : 'church-display', features)
   },
 }
 
@@ -75,10 +75,10 @@ export const electronScreenProvider: ScreenProvider = {
     return electron.getScreens()
   },
 
-  async openDisplayWindow(screen, url) {
+  async openDisplayWindow(screen, url, role = 'display') {
     const electron = getElectronBridge()
     if (!electron) return
-    await electron.openDisplayWindow(screen.id, url)
+    await electron.openDisplayWindow(screen.id, url, role)
   },
 }
 
@@ -86,19 +86,22 @@ export function getScreenProvider(): ScreenProvider {
   return getElectronBridge() !== null ? electronScreenProvider : webScreenProvider
 }
 
-const STORAGE_KEY = 'church-display-screen-id'
+const STORAGE_KEYS: Record<OutputRole, string> = {
+  display: 'church-display-screen-id',
+  stage: 'church-stage-screen-id',
+}
 
-export function getSavedScreenId(): string | null {
+export function getSavedScreenId(role: OutputRole = 'display'): string | null {
   try {
-    return localStorage.getItem(STORAGE_KEY)
+    return localStorage.getItem(STORAGE_KEYS[role])
   } catch {
     return null
   }
 }
 
-export function saveScreenId(id: string) {
+export function saveScreenId(id: string, role: OutputRole = 'display') {
   try {
-    localStorage.setItem(STORAGE_KEY, id)
+    localStorage.setItem(STORAGE_KEYS[role], id)
   } catch {
     // localStorage unavailable — screen assignment just won't persist across reloads
   }

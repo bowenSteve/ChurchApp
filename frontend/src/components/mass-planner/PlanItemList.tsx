@@ -25,6 +25,7 @@ import {
 import { useGoLive } from '../../hooks/useLiveControls'
 import { useLiveState } from '../../context/LiveStateProvider'
 import PlanItemEditor from './PlanItemEditor'
+import { usePlanSlides } from '../../hooks/usePlanSlides'
 import { normalizeForDisplay, stripFormattingMarkers } from '../../lib/richText'
 
 interface Props {
@@ -58,6 +59,7 @@ interface RowProps {
   texts: TextItem[]
   galleryItems: GalleryItem[]
   isLive: boolean
+  slideCount: number | undefined
   isEditing: boolean
   onToggleEdit: () => void
   onMove: (delta: number) => void
@@ -70,6 +72,7 @@ function SortablePlanItemRow({
   texts,
   galleryItems,
   isLive,
+  slideCount,
   isEditing,
   onToggleEdit,
   onMove,
@@ -106,6 +109,14 @@ function SortablePlanItemRow({
         </button>
         <div className="w-40 shrink-0 font-medium">{item.mass_part.name}</div>
         <div className="flex-1 truncate text-sm text-paper-faint">{summarize(item)}</div>
+        {slideCount != null && (
+          <span
+            className={`shrink-0 font-mono text-[11px] ${slideCount === 0 && item.content_type !== 'blank' ? 'text-brass' : 'text-paper-faint'}`}
+            title={slideCount === 0 && item.content_type !== 'blank' ? 'Nothing to show yet' : 'Slides on screen'}
+          >
+            {item.content_type === 'blank' ? 'blank' : `${slideCount} slide${slideCount === 1 ? '' : 's'}`}
+          </span>
+        )}
         <button className="icon-action text-xs" onClick={() => onMove(-1)}>
           ↑
         </button>
@@ -147,6 +158,7 @@ function SortablePlanItemRow({
 export default function PlanItemList({ planId, items, songs, texts, galleryItems }: Props) {
   const reorder = useReorderMassPlanItems(planId)
   const { liveState } = useLiveState()
+  const { data: slidesById } = usePlanSlides(planId)
   const [editingId, setEditingId] = useState<number | null>(null)
 
   const sensors = useSensors(
@@ -186,6 +198,7 @@ export default function PlanItemList({ planId, items, songs, texts, galleryItems
               texts={texts}
               galleryItems={galleryItems}
               isLive={liveState?.item_id === item.id}
+              slideCount={slidesById?.[String(item.id)]?.length}
               isEditing={editingId === item.id}
               onToggleEdit={() => setEditingId(editingId === item.id ? null : item.id)}
               onMove={(delta) => move(index, delta)}

@@ -17,7 +17,7 @@ export default function LibraryPage() {
   const tabs: { id: Tab; label: string }[] = [
     { id: 'songs', label: 'Songs' },
     { id: 'texts', label: 'Texts' },
-    { id: 'gallery', label: 'Gallery' },
+    { id: 'gallery', label: 'Images & Video' },
   ]
 
   function handleExport() {
@@ -43,7 +43,7 @@ export default function LibraryPage() {
         const parts = [
           `${result.songs_imported} song${result.songs_imported === 1 ? '' : 's'}`,
           `${result.texts_imported} text${result.texts_imported === 1 ? '' : 's'}`,
-          `${result.gallery_items_imported} gallery item${result.gallery_items_imported === 1 ? '' : 's'}`,
+          `${result.gallery_items_imported} media set${result.gallery_items_imported === 1 ? '' : 's'}`,
         ]
         setFeedback({ kind: 'success', message: `Imported ${parts.join(', ')} as new entries.` })
       },
